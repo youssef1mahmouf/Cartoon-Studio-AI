@@ -47,7 +47,7 @@ export const Button = ({
   let borderClass: string
 
   if (variant === "destructive") {
-    variantClass = "bg-red-500 text-white hover:bg-red-600"
+    variantClass = "bg-red-500 text-gray-950 hover:bg-red-600"
     borderClass = "border-red-500"
   } else if (variant === "secondary") {
     variantClass = "bg-white text-gray-900 hover:bg-gray-100"
@@ -59,7 +59,7 @@ export const Button = ({
     variantClass = "text-blue-600 underline underline-offset-4 hover:text-blue-500"
     borderClass = "border-none"
   } else {
-    variantClass = "bg-primary-600 text-white hover:bg-primary-700"
+    variantClass = "bg-primary-600 text-gray-950 hover:bg-primary-700"
     borderClass = "border-primary-600"
   }
 

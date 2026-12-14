@@ -22,7 +22,7 @@
 }
 ```
 
-Also added `"ignoreDeprecations": "6.0"` to silence the TypeScript 7.0 deprecation warning for `baseUrl`.
+⚠️ `ignoreDeprecations: "6.0"` was added but causes TS5103 error with the installed TypeScript version. Needs removal.
 
 ### 2. `eslint.ignoreBuildErrors` removed from `frontend/next.config.js`
 

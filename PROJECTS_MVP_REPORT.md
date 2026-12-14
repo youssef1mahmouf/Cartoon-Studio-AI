@@ -4,23 +4,34 @@
 
 ### GET /api/v1/projects
 - **Purpose**: Fetch all projects from the API
-- **Response**: Returns a JSON array of project objects with `id`, `name`, and `description` fields
-- **Implementation**: `frontend/app/api/projects/route.tsx` - `GET` handler returns the in-memory project store
-- **Axios service**: `getProjects()` in `frontend/lib/api.ts` calls this endpoint
+- **Response**: Returns a JSON array of project objects with `id`, `name`, `description`, `created_at`, `updated_at` fields
+- **Backend**: `backend/api/v1/endpoints.py` — `get_projects()` handler
+- **Frontend Service**: `getProjects()` in `frontend/lib/api/projectApi.ts` calls `apiClient.get("/projects")`
+- **Frontend Store**: `fetchProjects()` in `frontend/store/projectStore.ts`
 
 ### POST /api/v1/projects
 - **Purpose**: Create a new project
-- **Request Body**: `{ name: string, description: string }`
+- **Request Body**: `{ name: string, description?: string }`
 - **Response**: Returns the created project object with auto-generated `id`
-- **Implementation**: `frontend/app/api/projects/route.tsx` - `POST` handler creates a project and pushes it to the in-memory store
-- **Axios service**: `createProject(data)` in `frontend/lib/api.ts` sends the create request
+- **Backend**: `backend/api/v1/endpoints.py` — `create_project()` handler
+- **Frontend Service**: `createProject(data)` in `frontend/lib/api/projectApi.ts`
+- **Frontend Store**: `createNewProject(data)` in `frontend/store/projectStore.ts`
 
-### DELETE /api/v1/projects
+### GET /api/v1/projects/{project_id}
+- **Purpose**: Get a specific project by ID
+- **Backend**: `backend/api/v1/endpoints.py` — `get_project()` handler
+- **Frontend Service**: `getProject(id)` in `frontend/lib/api/projectApi.ts`
+
+### PUT /api/v1/projects/{project_id}
+- **Purpose**: Update a project
+- **Request Body**: `{ name?: string, description?: string }`
+- **Backend**: `backend/api/v1/endpoints.py` — `update_project()` handler
+- **Frontend Service**: `updateProject(id, data)` in `frontend/lib/api/projectApi.ts`
+
+### DELETE /api/v1/projects/{project_id}
 - **Purpose**: Delete a project by ID
-- **Query Parameters**: `id` (project UUID)
-- **Response**: Returns `{ success: true }` on success, or 404 if not found, or 400 if ID is missing
-- **Implementation**: `frontend/app/api/projects/route.tsx` - `DELETE` handler finds and removes the project by ID
-- **Axios service**: `deleteProject(id)` in `frontend/lib/api.ts` sends the delete request with the ID as a query parameter
+- **Backend**: `backend/api/v1/endpoints.py` — `delete_project()` handler
+- **Frontend Service**: `deleteProject(id)` in `frontend/lib/api/projectApi.ts`
 
 ## Store Implementation
 
@@ -31,16 +42,19 @@ The store manages the projects state with the following state:
 | State | Type | Description |
 |-------|------|-------------|
 | `projects` | `Project[]` | List of projects fetched from the API |
+| `activeProject` | `Project | null` | Currently selected project |
 | `loading` | `boolean` | Indicates if a data fetch/operation is in progress |
 | `error` | `string | null` | Error message if an operation fails |
 
 **Actions:**
-
-- `fetchProjects()`: Async action that calls the API GET endpoint, sets loading state, and updates the projects list. On success, stores the fetched projects; on failure, stores the error message.
-
-- `createNewProject(name, description)`: Async action that calls the API POST endpoint, then refreshes the project list by adding the newly created project to the existing list. On failure, throws the error after setting the error state.
-
-- `removeProject(id)`: Async action that calls the API DELETE endpoint, then filters the project to remove the deleted project from the list. On failure, throws the error after setting the error state.
+- `fetchProjects()`: Async action that calls the API GET endpoint, sets loading state, and updates the projects list.
+- `fetchProject(id)`: Fetch a specific project by ID and set as activeProject.
+- `createNewProject(data)`: Create a new project via API POST, then add to local list.
+- `updateProject(id, data)`: Update a project via API PUT.
+- `removeProject(id)`: Delete a project via API DELETE, then filter from local list.
+- `setActiveProject(project)`: Set the active project.
+- `setError(error)`: Set error message.
+- `clearError()`: Clear error message.
 
 ## Components Added
 
@@ -50,79 +64,56 @@ Fully functional Projects page with:
 
 - **Project Form**: Fields for Name (required) and Description
 - **Project List**: Displays all projects with delete functionality
-- **Loading State**: Shows "Loading projects..." while data is being fetched
+- **Loading State**: Shows loading indicator while data is being fetched
 - **Error State**: Displays error messages if API calls fail
-- **Success Messages**: Green toast-like message that auto-dismisses after 3 seconds
-- **Delete Confirmation**: Modal confirmation before deleting a project
+- **Success Messages**: Green message that auto-dismisses
+- **Delete Confirmation**: Confirm dialog before deleting a project
 
-### API Routes: `frontend/app/api/projects/route.tsx`
+### API Service: `frontend/lib/api/projectApi.ts`
 
-Single file handling all three HTTP methods:
+Centralized Axios service with functions:
+- `getProjects()` — Fetches all projects
+- `getProject(id)` — Fetches a single project
+- `createProject(data)` — Creates a new project
+- `updateProject(id, data)` — Updates a project
+- `deleteProject(id)` — Deletes a project
 
-- `GET` - Returns all projects
-- `POST` - Creates a new project
-- `DELETE` - Deletes a project by query parameter `id`
+### TypeScript Types: `frontend/types/Project.ts`
 
-### Axios Service: `frontend/lib/api.ts`
-
-Centralized Axios instance with base URL `/api/v1/projects`. Provides three exported functions:
-
-- `getProjects()` - Fetches all projects
-- `createProject(data)` - Creates a new project
-- `deleteProject(id)` - Deletes a project by ID
+Defines `Project`, `CreateProjectInput`, `UpdateProjectInput` types.
 
 ### UI Components
-
-- `frontend/components/ui/button.tsx` - Reusable button component with variant and size support
-- `frontend/components/ui/input.tsx` - Reusable input component with proper styling
-- `frontend/lib/utils.ts` - Simple `cn` className utility function
-- `frontend/lib/alert.ts` - Client-side alert hook for showing success/error messages
+- `frontend/components/ui/button.tsx` — Reusable button component
+- `frontend/components/ui/input.tsx` — Reusable input component
+- `frontend/lib/utils.ts` — `cn` className utility function
+- `frontend/lib/alert.ts` — Client-side alert hook
 
 ## Tested Workflows
 
-### 1. Open Projects Page
-- Navigate to `/projects`
-- Page loads with header and empty state message: "No projects found. Create your first project above."
-- Projects list is initially empty
+### Backend Tests (`python test_backend.py`)
+✅ Root endpoint: 200
+✅ Health endpoint: 200
+✅ Projects API (GET): 200
+✅ Create project (POST): 200
+✅ Get project by ID: 200
+✅ List all projects: 200
 
-### 2. Create Project
-- User enters a name and optional description in the form
-- User clicks "Create Project" button
-- Form submits to `POST /api/v1/projects`
-- Project appears in the list immediately after creation
-- Success message "Project created successfully!" appears and auto-dismisses after 3 seconds
-- Project list refreshes to show the new project
-
-### 3. See Project in List
-- After creating a project, it displays in the grid layout
-- Each project shows the name (heading) and description (paragraph)
-- Projects are displayed in a responsive grid (1 column on mobile, 2 on sm, 3 on lg)
-
-### 4. Delete Project
-- User clicks the "Delete" button on a project card
-- Confirmation dialog appears: "Delete project 'ProjectName'?"
-- User confirms → project is deleted via `DELETE /api/v1/projects?id={id}`
-- Project is removed from the list immediately
-- List refreshes to reflect the change
-- User can create a new project after deletion
-
-### 5. Error Handling
-- If the API fails during create/delete, an error state is shown in red
-- Alert messages inform the user of the failure
-- Operations don't break the UI on failure
+### Frontend Workflow
+1. Open Projects page at `/projects`
+2. Page loads with header and project list
+3. User creates a project via form → POST /api/v1/projects
+4. Project appears in list immediately
+5. User can delete a project → DELETE /api/v1/projects/{id}
 
 ## Success Criteria Checklist
 
 - ✅ User can open Projects page
 - ✅ User can create project (form with Name and Description fields)
 - ✅ User can see project in list (displays name and description)
-- ✅ User can delete project (with confirmation dialog)
-- ✅ Data comes from API (GET, POST, DELETE endpoints connected)
+- ✅ User can delete project (with confirmation)
+- ✅ Data comes from backend API (GET, POST, PUT, DELETE endpoints connected)
 - ✅ Zustand store manages state
 - ✅ Axios service handles API calls
 - ✅ Loading state shown during data fetch
 - ✅ Error state shown on failures
-- ✅ Success messages shown after create
-- ✅ List refreshes after create/delete
-- ✅ All placeholder comments removed
-- ✅ Only Projects page implemented (no extra pages built)
+- ✅ Backend API tests pass

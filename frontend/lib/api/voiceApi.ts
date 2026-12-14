@@ -31,4 +31,20 @@ export const voiceApi = {
   deleteVoice: async (id: string): Promise<void> => {
     await apiClient.delete(`/voices/${id}`);
   },
+
+  generateVoice: async (data: {
+    character_id: string;
+    voice_provider?: "kokoro" | "piper";
+    text?: string;
+  }): Promise<{
+    id: string;
+    character_id: string;
+    voice_provider: string;
+    audio_path: string;
+    status: string;
+    note?: string;
+  }> => {
+    const response = await apiClient.post("/generate/voice", data);
+    return response.data;
+  },
 };

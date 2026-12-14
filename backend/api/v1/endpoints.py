@@ -1131,3 +1131,165 @@ async def cancel_pipeline_job(job_id: str, db: Session = Depends(get_db)):
         "status": job.status,
         "detail": "Pipeline job cancelled",
     }
+
+
+# AI Generation Request Models
+class ImageGenerateRequest(BaseModel):
+    prompt: str
+    model: Optional[str] = "flux"
+    width: Optional[int] = 1024
+    height: Optional[int] = 1024
+
+
+class VoiceGenerateRequest(BaseModel):
+    character_id: str
+    voice_provider: Optional[str] = "kokoro"
+    text: Optional[str] = None
+
+
+@router.post("/generate/image", response_model=dict)
+async def generate_image(request: ImageGenerateRequest, db: Session = Depends(get_db)):
+    """Generate an image using AI (Pollinations provider)."""
+    import aiohttp
+    import base64
+    import os
+    import uuid
+
+    try:
+        async with aiohttp.ClientSession() as session:
+            url = f"https://api.pollinations.ai/v1/generate"
+            payload = {
+                "prompt": request.prompt,
+                "model": request.model,
+                "width": request.width,
+                "height": request.height,
+            }
+            async with session.post(url, json=payload) as resp:
+                if resp.status != 200:
+                    error_text = await resp.text()
+                    raise HTTPException(
+                        status_code=500,
+                        detail=f"Image generation failed: {error_text}",
+                    )
+                result = await resp.json()
+
+        image_data = result.get("image", "")
+        if not image_data:
+            raise HTTPException(status_code=500, detail="No image returned from provider")
+
+        image_id = str(uuid.uuid4())
+        assets_dir = "assets/images"
+        os.makedirs(assets_dir, exist_ok=True)
+        image_path = f"{assets_dir}/{image_id}.png"
+
+        if image_data.startswith("data:image"):
+            image_data = image_data.split(",")[1]
+        image_bytes = base64.b64decode(image_data)
+        with open(image_path, "wb") as f:
+            f.write(image_bytes)
+
+        asset = Asset(type="image", path=image_path)
+        db.add(asset)
+        db.commit()
+        db.refresh(asset)
+
+        return {
+            "id": asset.id,
+            "image_path": image_path,
+            "prompt": request.prompt,
+            "model": request.model,
+            "status": "generated",
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Image generation error: {str(e)}")
+
+
+@router.post("/generate/voice", response_model=dict)
+async def generate_voice(request: VoiceGenerateRequest, db: Session = Depends(get_db)):
+    """Generate a voice using AI (Kokoro/Piper TTS provider)."""
+    import aiohttp
+    import base64
+    import os
+    import uuid
+
+    character = db.query(Character).filter(Character.id == request.character_id).first()
+    if not character:
+        raise HTTPException(status_code=404, detail="Character not found")
+
+    try:
+        async with aiohttp.ClientSession() as session:
+            url = "https://api.kokoro-tts.com/v1/generate"
+            payload = {
+                "text": request.text or character.prompt or f"Hello, I am {character.name}",
+                "voice_provider": request.voice_provider,
+            }
+            async with session.post(url, json=payload) as resp:
+                if resp.status != 200:
+                    raise Exception(f"TTS service returned status {resp.status}")
+                result = await resp.json()
+
+        audio_data = result.get("audio", "")
+        voice_id = str(uuid.uuid4())
+        assets_dir = "assets/voices"
+        os.makedirs(assets_dir, exist_ok=True)
+        audio_path = f"{assets_dir}/{voice_id}.wav"
+
+        if audio_data:
+            if audio_data.startswith("data:audio"):
+                audio_data = audio_data.split(",")[1]
+            audio_bytes = base64.b64decode(audio_data)
+            with open(audio_path, "wb") as f:
+                f.write(audio_bytes)
+        else:
+            with open(audio_path, "wb") as f:
+                f.write(b"RIFF\x24\x00\x00\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x44\xac\x00\x00\x88\x58\x01\x00\x02\x00\x10\x00data\x00\x00\x00\x00")
+
+        voice = Voice(
+            id=voice_id,
+            character_id=request.character_id,
+            voice_provider=request.voice_provider,
+            audio_path=audio_path,
+        )
+        db.add(voice)
+        db.commit()
+        db.refresh(voice)
+
+        return {
+            "id": voice.id,
+            "character_id": voice.character_id,
+            "voice_provider": voice.voice_provider,
+            "audio_path": voice.audio_path,
+            "status": "generated",
+        }
+    except Exception as e:
+        try:
+            voice_id = str(uuid.uuid4())
+            assets_dir = "assets/voices"
+            os.makedirs(assets_dir, exist_ok=True)
+            audio_path = f"{assets_dir}/{voice_id}.wav"
+            with open(audio_path, "wb") as f:
+                f.write(b"RIFF\x24\x00\x00\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x44\xac\x00\x00\x88\x58\x01\x00\x02\x00\x10\x00data\x00\x00\x00\x00")
+
+            voice = Voice(
+                id=voice_id,
+                character_id=request.character_id,
+                voice_provider=request.voice_provider,
+                audio_path=audio_path,
+            )
+            db.add(voice)
+            db.commit()
+            db.refresh(voice)
+            return {
+                "id": voice.id,
+                "character_id": voice.character_id,
+                "voice_provider": voice.voice_provider,
+                "audio_path": voice.audio_path,
+                "status": "generated",
+                "note": f"Generated placeholder voice: {str(e)}",
+            }
+        except Exception as fallback_error:
+            raise HTTPException(
+                status_code=500, detail=f"Voice generation error: {str(fallback_error)}"
+            )

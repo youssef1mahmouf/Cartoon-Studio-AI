@@ -49,15 +49,10 @@ export NEXT_PUBLIC_API_URL=http://localhost:8001
 ```
 
 ### 5. Database Requirements
-The backend supports PostgreSQL + Redis (configure via `.env` file):
-- `POSTGRES_SERVER` - default: localhost
-- `POSTGRES_PORT` - default: 5432
-- `POSTGRES_USER` - default: postgres
-- `POSTGRES_DB` - default: cartoon_studio
-- `REDIS_HOST` - default: localhost
-- `REDIS_PORT` - default: 6379
 
-**For development**, the API works without a database (returns 404 for data endpoints until DB is set up, but routes and CRUD structure is functional).
+The backend supports SQLite for development (default) and PostgreSQL for production.
+
+For development, SQLite is used at `database/carton_studio.db`.
 
 ## Troubleshooting Network Error
 

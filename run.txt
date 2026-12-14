@@ -1,6 +1,6 @@
-cd "D:\Linux-Transfer\Code\Cartoon Studio AI\backend"
+cd "D:\Linux-Transfer\Code\Cartoon Studio AI"
 
-uvicorn main:app --reload --port 8001
+uvicorn backend.main:app --reload --port 8001
 
 cd "D:\Linux-Transfer\Code\Cartoon Studio AI\frontend"
 

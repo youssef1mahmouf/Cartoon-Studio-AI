@@ -1,19 +1,55 @@
-### Which Next.js App Is Being Compiled?
+# Root Cause Analysis - Cartoon Studio AI
 
-**Evidence:** The build command `next build` runs from the `frontend/` directory (`d:\Linux-Transfer\Code\Cartoon Studio AI\frontend\package.json` has `scripts: { dev: "next dev", build: "next build", start: "next start" }`).
+## Which Next.js App Is Being Compiled?
 
-However, the build errors reference modules from **multiple pages** across the codebase, suggesting Next.js may be resolving imports from both frontend directories.
+**Evidence:** The build command `next build` runs from the `frontend/` directory (`frontend/package.json` has `scripts: { dev: "next dev --port 3002", build: "next build", start: "next start" }`).
 
-### Conflicting Files
+The frontend runs on port 3002 as configured in `frontend/package.json`.
 
-| File/Path | Status | Conflict |
-|-----------|--------|----------|
-| `d:\Linux-Transfer\Code\Cartoon Studio AI\frontend\next.config.js` | Exists | Main Next.js config |
-| `d:\Linux-Transfer\Code\Cartoon Studio AI\Studio\AI\` | Unknown | Possible duplicate config |
-| `d:\Linux-Transfer\Code\Cartoon Studio AI\frontend\tsconfig.json` | Exists | TypeScript config for main frontend |
-| `d:\Linux-Transfer\Code\Cartoon Studio AI\Studio\AI\tsconfig.json` | Unknown | Possible duplicate TypeScript config |
-| `d:\Linux-Transfer\Code\Cartoon Studio AI\frontend\app\api\projects\route.tsx` | Modified | Projects API route |
-| `d:\Linux-Transfer\Code\Cartoon Studio AI\frontend\app\projects\page.tsx` | Modified | Projects page |
-| `d:\Linux-Transfer\Code\Cartoon Studio AI\frontend\app\pipeline\page.tsx` | Unmodified | Pipeline page (also fails build) |
-| `d:\Linux-Transfer\Code\Cartoon Studio AI\frontend\app\render\page.tsx` | Unmodified | Render page (also fails build) |
-## Repository Structure Audit
+## Current Configuration Files
+
+| File | Path | Status |
+|------|------|--------|
+| Next.js Config | `frontend/next.config.js` | ✅ Valid |
+| TypeScript Config | `frontend/tsconfig.json` | ⚠️ `ignoreDeprecations: "6.0"` causes TS5103 |
+| Root package.json | `package.json` | ✅ Cleaned (workspaces: ["frontend"] only) |
+| Frontend package.json | `frontend/package.json` | ✅ Valid Next.js 14 config |
+| Backend main.py | `backend/main.py` | ✅ FastAPI app with CORS |
+
+## Known Issues
+
+### 1. TypeScript `ignoreDeprecations` Value
+
+**File**: `frontend/tsconfig.json` line 20
+
+**Issue**: `"ignoreDeprecations": "6.0"` is not a valid value for the installed TypeScript version, causing error TS5103: Invalid value for '--ignoreDeprecations'.
+
+**Fix**: Remove the `ignoreDeprecations` property or set it to `true`.
+
+### 2. Frontend Build Timeout
+
+**Issue**: `npm run build` times out after 30 seconds in some environments.
+
+**Fix**: Increase timeout or run build directly from frontend directory.
+
+### 3. Placeholder Frontend Pages
+
+**Issue**: 7 of 10 frontend pages are placeholder stubs with no data fetching.
+
+**Fix**: Connect episodes, characters, backgrounds, voices, pipeline, render, settings pages to their respective Zustand stores and API services.
+
+## Repository Structure
+
+```
+Cartoon Studio AI/
+├── package.json              ← Root orchestration config
+├── frontend/                 ← Next.js frontend
+├── backend/                  ← FastAPI backend
+├── database/                 ← SQLAlchemy models
+├── providers/                ← AI provider adapters
+├── services/                 ← Script analysis service
+├── architecture.md           ← Architecture documentation
+├── FIX_REPORT.md             ← Fix report
+├── README.md                 ← Project README
+└── *.md                      ← Various reports
+```

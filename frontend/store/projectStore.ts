@@ -31,6 +31,7 @@ interface ProjectState {
   updateProject: (id: string, data: UpdateProjectInput) => Promise<void>;
   removeProject: (id: string) => Promise<void>;
   setActiveProject: (project: Project | null) => void;
+  setError: (error: string | null) => void;
   clearError: () => void;
 }
 

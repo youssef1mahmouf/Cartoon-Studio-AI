@@ -43,4 +43,14 @@ export const backgroundApi = {
   deleteBackground: async (id: string): Promise<void> => {
     await apiClient.delete(`/backgrounds/${id}`);
   },
+
+  generateImage: async (data: {
+    prompt: string;
+    model?: string;
+    width?: number;
+    height?: number;
+  }): Promise<{ id: string; image_path: string; prompt: string; status: string }> => {
+    const response = await apiClient.post("/generate/image", data);
+    return response.data;
+  },
 };
